@@ -10,9 +10,9 @@ public enum LoomLayerScrolling {
     static let liveEndDelay: Double = 0.05
     static let scrollSettle: Double = 9.23
 
-    @_spi(LoomTools) public static func wheelDistance(_ event: NSEvent, strip: Element? = nil) -> CGFloat {
+    @_spi(LoomTools) public static func wheelDistance(_ event: NSEvent, strip: Element? = nil, sideways: Bool? = nil) -> CGFloat {
         var delta = event.scrollingDeltaY
-        if let strip, strip.style.stripWheel || strip.style.pager || delta == 0 { delta = event.scrollingDeltaX }
+        if let strip, strip.style.stripWheel || strip.style.pager || delta == 0 || sideways ?? (abs(event.scrollingDeltaX) > abs(delta)) { delta = event.scrollingDeltaX }
         return -(event.hasPreciseScrollingDeltas ? delta : delta * (strip == nil ? lineScroll : stripLineScroll))
     }
 

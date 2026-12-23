@@ -391,6 +391,8 @@ public final class LoomView: NSView, LoomRuntimeDelegate, NSTextFieldDelegate, L
     private var stripUndecided = false
     var bufferedStripEvents: [NSEvent] = []
     var releasedStripEvents: [NSEvent] = []
+    private var stripTravel = CGSize.zero
+    private var stripIsSideways: Bool? { scrollLatched && stripTravel != .zero ? stripTravel.width > stripTravel.height : nil }
     private var segmentsWheel: SegmentsWheelLatch?
     private weak var stripsChecked: LoomRuntime?
     private var hasStrips = false
@@ -4878,7 +4880,7 @@ public final class LoomView: NSView, LoomRuntimeDelegate, NSTextFieldDelegate, L
         if let strip = horizontalTarget(event, at: p) {
             guard shouldScroll?(event) ?? true else { return }
             let previous = strip.scrollOffset.x
-            scroll(strip, byX: LoomLayerScrolling.wheelDistance(event, strip: strip))
+            scroll(strip, byX: LoomLayerScrolling.wheelDistance(event, strip: strip, sideways: stripIsSideways))
             if strip.scrollOffset.x != previous { refreshStripHover(strip) }
             return
         }
@@ -6214,6 +6216,7 @@ public final class LoomView: NSView, LoomRuntimeDelegate, NSTextFieldDelegate, L
         if phase.contains(.began) || phase.contains(.mayBegin) {
             let continuing = stripUndecided && phase.contains(.began) && !bufferedStripEvents.isEmpty
             scrollLatched = true
+            stripTravel = .zero
             latchedStrip = horizontalScroll(at: p)
             stripUndecided = latchedStrip?.style.stripWheel == true
             if !continuing || !stripUndecided { bufferedStripEvents.removeAll() }
@@ -6235,6 +6238,8 @@ public final class LoomView: NSView, LoomRuntimeDelegate, NSTextFieldDelegate, L
     }
 
     private func decideStrip(_ event: NSEvent) -> Element? {
+        stripTravel.width += abs(event.scrollingDeltaX)
+        stripTravel.height += abs(event.scrollingDeltaY)
         guard let strip = latchedStrip else { return nil }
         guard stripUndecided else { return strip }
         let dx = event.scrollingDeltaX, dy = event.scrollingDeltaY
