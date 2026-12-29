@@ -2421,6 +2421,17 @@ public final class LoomView: NSView, LoomRuntimeDelegate, NSTextFieldDelegate, L
         return hits
     }
 
+    // TIMGRAM: a press asks only for toggles. Reading every row under the pointer copied all its locals and took over a second in long lists.
+    private func pressesToggle(at point: CGPoint) -> Bool {
+        guard runtime.document.nodes.contains(where: { $0.kind == .toggle }), let page = rustPage, page.isLive,
+              var rows = page.hits("hitRows", at: point) else { return false }
+        while let id = rows.integer(8), rows.double() != nil, rows.double() != nil {
+            guard let toggle = page.lendRow([.int(Int(truncatingIfNeeded: id))], of: .toggle) else { continue }
+            return !toggle.style.disabled && (!runtime.hasBusy || !toggle.isInBusySubtree)
+        }
+        return false
+    }
+
     var pointerCensus: PointerCensus { runtime.pointerCensus }
 
     private func pressText(at p: CGPoint) -> Bool {
@@ -2785,7 +2796,7 @@ public final class LoomView: NSView, LoomRuntimeDelegate, NSTextFieldDelegate, L
             if hit.editor, editorMouseDown(event, point) || lazyFieldMouseDown(event, point) { cancelPressForReorder(); return }
             let onText = hit.selectable && selectionMouseDown(event, point)
             pressHostedSubview(at: point)
-            if glassPull != nil || holdsTab || self.hit(runtime.root, point, { $0.kind == .toggle && !$0.style.disabled }) != nil { watchPress() }
+            if glassPull != nil || holdsTab || pressesToggle(at: point) { watchPress() }
             if usesNativeParagraphTextInteraction, !onText, !event.modifierFlags.contains(.shift) { window?.makeFirstResponder(nil) }
             else if window?.firstResponder !== self, onKeyboardFocus != nil || acceptsFocus && hit.focus && preservesPointerFocus?(point) != true && !preservesResponderForSelectionOnlyMenu(at: point, passiveOnly: true) { window?.makeFirstResponder(self) }
             return

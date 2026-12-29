@@ -1377,12 +1377,13 @@ final class LoomRustPage: LoomRustSessionHost, LoomSegmentsWheelTarget, LoomPage
     }
     func lentIdentity(_ e: Element) -> UInt64? { lentRows.first { $0.value.row === e }?.key }
     func lends(_ e: Element) -> Bool { isLive && lentIdentity(e).map { lendRow([.int(Int(truncatingIfNeeded: $0))]) === e } == true }
-    func lendRow(_ name: [Value]) -> Element? {
+    func lendRow(_ name: [Value], of kind: NodeKind? = nil) -> Element? {
         if let openingAnchor, name == [.string(openingAnchor.style.id)] { return openingAnchor }
         guard var reply = answer([.string("lentRow")] + name, geometry: true, allowsPending: true, awake: true), let identity = reply.integer(8),
               let node = reply.integer(4), let ordinal = reply.integer(4), let direction = reply.byte(), let frame = reply.rect(),
               let strip = direction & 8 == 0 ? CGRect.zero : reply.rect(),
               let size = direction & 4 == 0 ? 0 : reply.count(), var path = reply.slice(size) else { return nil }
+        if let kind, !view.runtime.document.nodes.indices.contains(Int(node)) || view.runtime.document.nodes[Int(node)].kind != kind { return nil }
         if let strip = pageStrips[Int32(truncatingIfNeeded: node)], ordinal == 0 { return strip }
         let known = lentRows[identity]?.row, row: Element
         if known == nil || known === view.runtime.root || known?.parent != nil, let own = namedElement(node << 32 | ordinal), view.usesAccessibilityRowProxy == nil || !retiredSpoken.contains(own) {
