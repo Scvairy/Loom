@@ -3286,8 +3286,10 @@ public final class LoomView: NSView, LoomRuntimeDelegate, NSTextFieldDelegate, L
     private func scrollWheelPastSegments(_ event: NSEvent, at p: CGPoint) {
         if let strip = stripWheel.target(of: event, releasing: &releasedStripEvents, strip: { horizontalScroll(at: p) }) {
             guard shouldScroll?(event) ?? true, !stretchStrip(strip, with: event) else { return }
+            let dx = LoomLayerScrolling.wheelDistance(event, strip: strip)
+            if prioritizesScrollFrames, event.hasPreciseScrollingDeltas, layerScrollMotion.enqueueWheel(dx, on: strip, in: self) { return }
             let previous = strip.scrollPosition
-            scroll(strip, byX: LoomLayerScrolling.wheelDistance(event, strip: strip))
+            scroll(strip, byX: dx)
             if strip.scrollPosition != previous { refreshHover(scrolled: strip) }
             return
         }

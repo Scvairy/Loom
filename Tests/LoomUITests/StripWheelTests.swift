@@ -21,8 +21,7 @@ final class StripWheelTests: XCTestCase {
 
     private func make() throws -> (LoomView, Element, Element) {
         let view = try rendered(StripWheelTests.source, width: 300, height: 400)
-        let page = try XCTUnwrap(view.firstScroll())
-        return (view, page, try XCTUnwrap(view.element(id: "strip")))
+        return try (view, XCTUnwrap(view.firstScroll()), XCTUnwrap(view.element(id: "strip")))
     }
 
     func testAVerticalGestureOverTheStripScrollsTheListAndAHorizontalOneTheStrip() throws {
@@ -46,21 +45,26 @@ final class StripWheelTests: XCTestCase {
         XCTAssertEqual(strip.scrollOffset.x, 0)
         XCTAssertGreaterThan(page.scrollOffset.y, 0)
         let before = page.scrollOffset.y
-        view.scrollWheel(with: wheel(phase: 4), at: onStrip)
-        view.scrollWheel(with: wheel(momentum: 3), at: onStrip)
-        view.scrollWheel(with: wheel(dx: -30, phase: 1), at: onStrip)
-        view.scrollWheel(with: wheel(dx: -30, phase: 2), at: onStrip)
+        for event in [wheel(phase: 4), wheel(momentum: 3)] { view.scrollWheel(with: event, at: onStrip) }
+        for phase: Int64 in [1, 2] { view.scrollWheel(with: wheel(dx: -30, phase: phase), at: onStrip) }
         XCTAssertEqual(strip.scrollOffset.x, 60)
         XCTAssertEqual(page.scrollOffset.y, before)
     }
 
     func testScrollObserversSeeStripScrollsOnlyWhenTheyAskForThem() throws {
         let (view, _, strip) = try make()
-        var plain: [String] = []
-        var strips: [String] = []
+        var plain: [String] = [], strips: [String] = []
         view.addScrollObserver { plain.append($0.style.id) }
         view.addScrollObserver(strips: true) { strips.append($0.style.id) }
-        view.scroll(strip, byX: 50)
+        view.frameClock = LoomFrameClock(view: view)
+        view.frameClock?.visibilityOverride = true
+        view.prioritizesScrollFrames = true
+        if #available(macOS 14.0, *) {
+            for dx: Int32 in [60, -20, -30] { view.scrollWheel(with: wheel(dx: dx), at: onStrip) }
+            XCTAssertTrue(strips.isEmpty)
+        } else { view.scroll(strip, byX: 50) }
+        view.layerScrollMotion.tick(1.0 / 120)
+        XCTAssertEqual(strip.scrollPosition, 50)
         XCTAssertEqual(plain, [])
         XCTAssertEqual(strips, ["strip"])
         view.scroll(try XCTUnwrap(view.firstScroll()), by: 20)
@@ -73,8 +77,7 @@ final class StripWheelTests: XCTestCase {
         view.scrollWheel(with: wheel(phase: 1), at: onStrip)
         view.scrollWheel(with: wheel(dx: -30, phase: 2), at: onStrip)
         XCTAssertEqual(strip.scrollOffset.x, 30)
-        view.scrollWheel(with: wheel(phase: 4), at: onStrip)
-        view.scrollWheel(with: wheel(momentum: 3), at: onStrip)
+        for event in [wheel(phase: 4), wheel(momentum: 3)] { view.scrollWheel(with: event, at: onStrip) }
         view.scrollWheel(with: wheel(phase: 1), at: onStrip)
         view.scrollWheel(with: wheel(dy: -20, phase: 2), at: onStrip)
         XCTAssertEqual(strip.scrollOffset.x, 30)
