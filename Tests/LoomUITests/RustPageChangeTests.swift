@@ -3990,14 +3990,12 @@ final class RustPageChangeTests: XCTestCase {
 
     func testHorizontalSwipeAndPagerStayOnTheRustPage() throws {
         let trial = LoomSwiftTrial.enabled; LoomSwiftTrial.enabled = true; defer { LoomSwiftTrial.enabled = trial }
-        let src = try Self.fixture("rust-horizontal-swipe")
-        let (view, w1) = try openPage(src, size: CGSize(width: 140, height: 154)); defer { w1.close() }
-        let owns = { (x: CGFloat, y: CGFloat) in view.ownsHorizontalSwipe(atWindowPoint: view.convert(CGPoint(x: x, y: y), to: nil), edgeZone: { _ in 20 }) }
-        XCTAssertTrue(owns(70, 17))
-        XCTAssertTrue(owns(70, 54))
-        XCTAssertTrue(owns(130, 94))
-        XCTAssertFalse(owns(70, 94))
-        XCTAssertFalse(owns(70, 134))
+        let (view, w1) = try openPage(Self.fixture("rust-horizontal-swipe"), size: CGSize(width: 140, height: 154)); defer { w1.close() }
+        for (x, y, owns, scrolls) in [(70, 17, true, false), (70, 54, true, true), (130, 94, true, false), (70, 94, false, false), (70, 134, false, false)] {
+            let point = view.convert(CGPoint(x: x, y: y), to: nil)
+            XCTAssertEqual(view.ownsHorizontalSwipe(atWindowPoint: point, edgeZone: { _ in 20 }), owns, "at \(point)")
+            XCTAssertEqual(view.consumesHorizontalScroll(atWindowPoint: point), scrolls, "at \(point)")
+        }
         XCTAssertTrue(view.rustDeferredLayout)
         let (pager, w2) = try openPage("state page = 0\nPager(selection: $page) { Text(\"a\") Text(\"b\") }", size: CGSize(width: 140, height: 154)); defer { w2.close() }
         XCTAssertFalse(pager.pagerBlocksSwipeBack)

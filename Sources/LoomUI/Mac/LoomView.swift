@@ -3694,7 +3694,9 @@ public final class LoomView: NSView, LoomRuntimeDelegate, NSTextFieldDelegate, L
     }
 
     public var horizontalScrollClaim: ((NSPoint) -> Bool)?
-    public func consumesHorizontalScroll(atWindowPoint windowPoint: NSPoint) -> Bool { horizontalScrollClaim?(windowPoint) == true }
+    public func consumesHorizontalScroll(atWindowPoint point: NSPoint) -> Bool {
+        horizontalScrollClaim?(point) ?? (horizontalScroll(at: convert(point, from: nil)) != nil)
+    }
     public var onKeyboardFocus: ((Bool) -> Void)?, hostedTextSelection: LoomHostedTextSelection?
 
     public override func becomeFirstResponder() -> Bool {
