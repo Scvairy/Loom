@@ -30,9 +30,7 @@ final class SwipeActionsTests: XCTestCase {
 
     final class Box { var events: [(String, [Value])] = [] }
 
-    static func waitForSimulation() {
-        RunLoop.main.run(until: Date().addingTimeInterval(0.01))
-    }
+    static func waitForSimulation() { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
 
     func testCompilesToRevealProps() throws {
         let doc = try Document(data: LoomCompiler.compile(Self.source).encoded())
@@ -51,6 +49,14 @@ final class SwipeActionsTests: XCTestCase {
         XCTAssertEqual(layer.bounds.minY, 62)
         XCTAssertEqual(s.options.map(\.id), ["pin", "delete", "archive"])
         view.updateReveal(translation: -60, velocity: 0)
+        let scroll = try XCTUnwrap(view.firstScroll())
+        XCTAssertTrue(s.isHeld)
+        for offset: CGFloat in [-20, 0] {
+            scroll.scrollOffset.y = offset
+            view.applyScroll(scroll)
+            XCTAssertEqual(scroll.overscroll, offset)
+            XCTAssertTrue(view.revealSession === s)
+        }
         XCTAssertEqual(layer.transform.m41, -60, accuracy: 0.001)
         XCTAssertEqual(s.container.bounds.width, 60, accuracy: 0.001)
         let parent = try XCTUnwrap(layer.superlayer)
@@ -334,8 +340,7 @@ final class SwipeActionsTests: XCTestCase {
     }
 
     func testSwipeSessionIsFreedWithTheView() throws {
-        weak var weakView: LoomView?
-        weak var weakSession: LoomSwipeSession?
+        weak var weakView: LoomView?, weakSession: LoomSwipeSession?
         try autoreleasepool {
             let (view, window, _) = try make()
             XCTAssertTrue(view.beginReveal(at: CGPoint(x: 200, y: 30), direction: -1))
@@ -401,13 +406,7 @@ final class SwipeActionsTests: XCTestCase {
     func testStartingAnotherRowClosesTheOpenOneAnimated() throws {
         let (view, window, _) = try make()
         defer { window.close() }
-        XCTAssertTrue(view.beginReveal(at: CGPoint(x: 200, y: 30), direction: -1))
-        view.updateReveal(translation: -150, velocity: 0)
-        view.endReveal(translation: -150, velocity: 0)
-        let first = try XCTUnwrap(view.revealSession)
-        Self.waitForSimulation()
-        first.catchUp(to: CACurrentMediaTime() + 5)
-        view.settleReveal(first, first.time)
+        let first = try open(view)
         XCTAssertTrue(first.motion.isAtRest)
         let firstRow = try XCTUnwrap(first.row)
         XCTAssertTrue(view.beginReveal(at: CGPoint(x: 200, y: 62 + 30), direction: -1))

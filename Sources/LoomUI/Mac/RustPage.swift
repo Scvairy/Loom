@@ -1377,9 +1377,10 @@ final class LoomRustPage: LoomRustSessionHost, LoomSegmentsWheelTarget, LoomPage
     }
     func lentIdentity(_ e: Element) -> UInt64? { lentRows.first { $0.value.row === e }?.key }
     func lends(_ e: Element) -> Bool { isLive && lentIdentity(e).map { lendRow([.int(Int(truncatingIfNeeded: $0))]) === e } == true }
-    func lendRow(_ name: [Value], of kind: NodeKind? = nil) -> Element? {
+    func lendRow(_ name: [Value], of kind: NodeKind? = nil, currentFrame: Bool = false) -> Element? {
         if let openingAnchor, name == [.string(openingAnchor.style.id)] { return openingAnchor }
-        guard var reply = answer([.string("lentRow")] + name, geometry: true, allowsPending: true, awake: true), let identity = reply.integer(8),
+        let request = [Value.string("lentRow")] + name
+        guard var reply = currentFrame ? observe(request) : answer(request, geometry: true, allowsPending: true, awake: true), let identity = reply.integer(8),
               let node = reply.integer(4), let ordinal = reply.integer(4), let direction = reply.byte(), let frame = reply.rect(),
               let strip = direction & 8 == 0 ? CGRect.zero : reply.rect(),
               let size = direction & 4 == 0 ? 0 : reply.count(), var path = reply.slice(size) else { return nil }
@@ -1402,7 +1403,7 @@ final class LoomRustPage: LoomRustSessionHost, LoomSegmentsWheelTarget, LoomPage
     func heldLayer(of row: Element, starts: Bool = false) -> CALayer? {
         guard isLive, let identity = lentIdentity(row) else { return nil }
         if starts, heldRows.updateValue(row, forKey: identity) == nil { display.hold(row: identity, isHeld: true); surface = nil; sync(.update) }
-        guard heldRows[identity] === row, lendRow([.int(Int(truncatingIfNeeded: identity))]) === row else { return nil }
+        guard heldRows[identity] === row, lendRow([.int(Int(truncatingIfNeeded: identity))], currentFrame: !starts) === row else { return nil }
         return display.hold(row: identity, isHeld: true)
     }
     func releaseRow(_ row: Element?) {
